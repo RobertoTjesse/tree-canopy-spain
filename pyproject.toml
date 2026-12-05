@@ -1,0 +1,39 @@
+[project]
+name = "tree-canopy-spain"
+version = "0.1.0"
+description = "Urban tree canopy and height mapping in Spain using PNOA LiDAR, OSM, and Catastro"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.0",
+    "pyyaml>=6.0",
+    "typer>=0.9.0",
+    "httpx>=0.25.0",
+    "tenacity>=8.2.0",
+    "duckdb>=0.9.0",
+    "geopandas>=0.14.0",
+    "pyogrio>=0.7.0",
+    "shapely>=2.0.0",
+    "rasterio>=1.3.0",
+    "numpy>=1.24.0",
+    "scipy>=1.11.0",
+    "scikit-image>=0.22.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pixi.project]
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "linux-64"]
+
+[tool.pixi.dependencies]
+python = ">=3.11"
+pdal = ">=2.6"
+python-pdal = "*"
+gdal = ">=3.8"
+duckdb = ">=0.9"
+whiteboxtools = "*"
+tippecanoe = "*"
+osmium-tool = "*"

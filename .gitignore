@@ -1,0 +1,9 @@
+data/raw/
+data/interim/
+data/outputs/
+*.duckdb
+*.duckdb.wal
+__pycache__/
+*.pyc
+.env
+.pixi/
