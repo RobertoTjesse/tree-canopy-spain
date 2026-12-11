@@ -129,20 +129,23 @@ def resolve_admin(cfg: CityConfig, dwellings: gpd.GeoDataFrame, force: bool = Fa
         nb, tier = best, "neighbourhood"
     elif "district" in layers and len(layers["district"]):
         nb, tier = layers["district"], "district_fallback"
+    elif a.fallback_to_municipality and len(layers["municipality"]):
+        nb, tier = layers["municipality"], "municipality_only"
     else:
         missing = [f"{x['kind']}: {x.get('error', 'coverage %.1f%%' % (100 * x.get('coverage', 0)))}"
                    for x in report["providers"]]
         raise AdminSourceError(
             f"No neighbourhood layer reaches {a.min_coverage:.0%} dwelling coverage for "
             f"{cfg.slug} and no district tier exists. Provider results: {missing}. "
-            "Add a provider (wfs/file) to admin_levels.neighbourhood_providers.")
+            "Add a provider (wfs/file) to admin_levels.neighbourhood_providers, or set "
+            "admin_levels.fallback_to_municipality: true to aggregate the whole municipality as one unit.")
     report.update(tier=tier, best_provider=best_name, best_coverage=round(best_cov, 4),
                   tier_coverage=round(coverage(xy, nb, cfg.epsg), 4))
     layers["barri"] = nb
     for k, g in layers.items():
         if len(g):
             g.to_parquet(ip / f"admin_{k}.parquet")
-    if best is not None and tier == "district_fallback":
+    if best is not None and tier != "neighbourhood":
         best.to_parquet(ip / "admin_partial_neighbourhood.parquet")
     rep_path.write_text(json.dumps(report, indent=2))
     return report

@@ -29,6 +29,8 @@ def run_rule(cfg: CityConfig, log=print) -> dict:
         raise FileNotFoundError(f"No admin layers for {cfg.slug}; run `tree-canopy stage --city {cfg.slug}` first")
     xy = dw[["x", "y"]].to_numpy()
     base = dw[["dwelling_id", "building_id", "dwellings_in_building", "is_residential", "x", "y"]].copy()
+    # Catastro's dwelling count is per BUILDING; split it over the building's parts so sums/weights don't double count.
+    base["dwelling_weight"] = base["dwellings_in_building"].fillna(0).astype(float) / base.groupby("building_id")["dwelling_id"].transform("size")
     base["barri_id"] = admin.assign(xy, layers["barri"], cfg.epsg, "barri_id").to_numpy()
     base["district_id"] = (admin.assign(xy, layers["district"], cfg.epsg, "district_id").to_numpy()
                            if "district" in layers else None)
@@ -62,7 +64,7 @@ def run_rule(cfg: CityConfig, log=print) -> dict:
     res["trees_visible"] = res["trees_visible"].replace(-1, pd.NA)
     g = gpd.GeoDataFrame(res, geometry=gpd.points_from_xy(res["x"], res["y"]), crs=cfg.epsg)
     keep = ["dwelling_id", "building_id", "barri_id", "district_id", "trees_visible", "has_3", "canopy_pct_500m", "has_30",
-            "dist_green_m", "has_300", "dwellings_in_building", "is_residential", "rule3_status", "rule30_status",
+            "dist_green_m", "has_300", "dwellings_in_building", "dwelling_weight", "is_residential", "rule3_status", "rule30_status",
             "rule300_status", "geometry"]
     g[keep].to_parquet(cfg.paths.outputs / "dwellings.geoparquet")
     agg = aggregate(cfg, g[keep], layers, status)

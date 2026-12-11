@@ -16,10 +16,9 @@ from ..receipts import Receipts
 MAX_AGE_DAYS = 30
 
 # Generic OSM semantics (not city-specific). Foot network excludes motorways and private access.
-_GREEN_WHERE = (
-    "leisure IN ('park','garden','playground','nature_reserve','recreation_ground','common','dog_park')"
-    " OR landuse IN ('grass','recreation_ground','village_green','forest')"
-    " OR natural IN ('wood','scrub','heath')"
+_GREEN_WHERE = (  # parks and recreation land only; forest/wood/scrub/heath/grass/garden are NOT public parks
+    "leisure IN ('park','playground','recreation_ground','common','dog_park','nature_reserve')"
+    " OR landuse IN ('recreation_ground','village_green')"
 )
 _WATER_WHERE = "natural IN ('water','bay','coastline') OR landuse = 'basin' OR other_tags LIKE '%\"water\"=>%'"
 _PATHS_WHERE = (

@@ -16,8 +16,8 @@ INDS = {"3": ("has_3", "rule3_status"), "30": ("has_30", "rule30_status"), "300"
 def _roll(df: pd.DataFrame, by: str) -> pd.DataFrame:
     rows = []
     for key, g in df.groupby(by, dropna=False):
-        r = {by: key, "n_parts": len(g), "n_dwellings_declared": float(g["dwellings_in_building"].fillna(0).sum())}
-        w = g["dwellings_in_building"].fillna(0).astype(float)
+        r = {by: key, "n_parts": len(g), "n_dwellings_declared": float(g["dwelling_weight"].sum())}
+        w = g["dwelling_weight"].astype(float)
         for name, (col, _) in INDS.items():
             v = g[col].dropna()
             r[f"n_valued_{name}"] = len(v)
@@ -55,7 +55,7 @@ def write_coverage(cfg: CityConfig, df: pd.DataFrame, admin_rep: dict, status: d
     n = len(df)
     L = [f"# Coverage — {cfg.display_name} ({cfg.slug})", "",
          f"Rows (Catastro buildingparts): {n:,}. Catastro-declared dwellings in those buildings: "
-         f"{df.drop_duplicates('building_id')['dwellings_in_building'].fillna(0).sum():,.0f}.", "",
+         f"{df['dwelling_weight'].sum():,.0f}.", "",
          "## Indicators: valued vs excluded", "", "| indicator | valued | excluded | reasons |", "|---|---|---|---|"]
     for name, (col, st) in INDS.items():
         v = int(df[col].notna().sum())

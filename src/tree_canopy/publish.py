@@ -11,7 +11,7 @@ import numpy as np
 from .config import CityConfig
 
 TEMPLATE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>3-30-300 — __NAME__</title>
-<style>body{font:14px system-ui,sans-serif;margin:0;display:flex;height:100vh}#side{width:330px;padding:14px;overflow:auto;border-right:1px solid #ddd}
+<style>body{font:14px system-ui,sans-serif;margin:0;display:flex;height:100vh}#side{flex:none;width:330px;box-sizing:border-box;padding:14px;overflow:auto;border-right:1px solid #ddd}
 #c{flex:1;background:#f4f6f4}button{padding:6px 14px;margin:2px;border:1px solid #888;background:#fff;cursor:pointer}button.on{background:#2e7d32;color:#fff}
 .sw{display:inline-block;width:14px;height:14px;vertical-align:middle;margin-right:4px}#tip{position:fixed;background:#fff;border:1px solid #888;padding:6px;display:none;font-size:12px}
 h1{font-size:18px;margin:0 0 6px}small{color:#555}details{margin-top:12px}pre{white-space:pre-wrap;font-size:11px}</style></head><body>

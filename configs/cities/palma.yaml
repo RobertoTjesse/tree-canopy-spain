@@ -12,6 +12,7 @@ admin_levels:
   neighbourhood_osm_levels: [10]
   neighbourhood_osm_places: [suburb, neighbourhood, quarter]
   min_coverage: 0.95
+  fallback_to_municipality: false # Palma has a district tier to fall back to first
   # Tried in order; first provider reaching min_coverage wins, otherwise the best one is used and
   # the shortfall is reported. OSM measured 17.57 % over Palma dwellings (see STATUS.md / METHOD.md).
   neighbourhood_providers:

@@ -3,7 +3,7 @@
   "catastro": [
     {
       "code": "07040",
-      "status": "cached"
+      "status": "downloaded"
     }
   ],
   "dwellings_rows": 250852,

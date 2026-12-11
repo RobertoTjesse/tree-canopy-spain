@@ -81,7 +81,7 @@ def build_config(name: str, geo: dict, feed_xml: str, osm_level: int = 8) -> dic
             "municipality_osm_name": geo.get("name") or name, "municipality_osm_level": osm_level,
             "district_osm_level": None, "neighbourhood_osm_levels": [9, 10],
             "neighbourhood_osm_places": ["suburb", "neighbourhood", "quarter"],
-            "min_coverage": 0.95, "neighbourhood_providers": [{"kind": "osm"}],
+            "min_coverage": 0.95, "fallback_to_municipality": True, "neighbourhood_providers": [{"kind": "osm"}],
         },
         "pnoa_coverage": "LIDA3_NPC03", "pnoa_tile_size_m": 2000, "pnoa_est_tile_mb": 250,
         "pnoa_manifest_url": None,

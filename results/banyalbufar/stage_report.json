@@ -1,0 +1,71 @@
+{
+  "city": "banyalbufar",
+  "catastro": [
+    {
+      "code": "07007",
+      "status": "cached"
+    }
+  ],
+  "dwellings_rows": 1608,
+  "buildings": 652,
+  "dwellings_declared_by_catastro": null,
+  "osm": {
+    "green": "/Users/robertobeth/repos/tree-canopy-spain/data/interim/banyalbufar/osm_green.parquet",
+    "water": "/Users/robertobeth/repos/tree-canopy-spain/data/interim/banyalbufar/osm_water.parquet",
+    "paths": "/Users/robertobeth/repos/tree-canopy-spain/data/interim/banyalbufar/osm_paths.parquet"
+  },
+  "admin": {
+    "n_dwellings": 1608,
+    "providers": [
+      {
+        "kind": "osm",
+        "status": "ok",
+        "polygons": 1,
+        "coverage": 0.0205
+      }
+    ],
+    "tier": "municipality_only",
+    "best_provider": "osm",
+    "best_coverage": 0.0205,
+    "tier_coverage": 0.9988
+  },
+  "pnoa": {
+    "needed": [
+      "454-4390",
+      "456-4388",
+      "456-4390",
+      "456-4392",
+      "458-4388",
+      "458-4390",
+      "458-4392",
+      "458-4394",
+      "460-4390",
+      "460-4392",
+      "460-4394",
+      "462-4390",
+      "462-4392",
+      "462-4394"
+    ],
+    "missing": [
+      "454-4390",
+      "456-4388",
+      "456-4390",
+      "456-4392",
+      "458-4388",
+      "458-4390",
+      "458-4392",
+      "458-4394",
+      "460-4390",
+      "460-4392",
+      "460-4394",
+      "462-4390",
+      "462-4392",
+      "462-4394"
+    ],
+    "est_gb": 3.4,
+    "local_files": 0,
+    "manifest": null,
+    "entries": 0,
+    "manual_export": "PNOA tile download ids for Banyalbufar cannot be resolved programmatically (CNIG form is bot-guarded). Needed: 14 tiles of LIDA3_NPC03 (454-4390 \u2026 462-4394). In https://centrodedescargas.cnig.es \u2192 LiDAR \u2192 LIDA3_NPC03, select the tiles (or the municipality), use 'Descarga m\u00faltiple' / export the list, and save it as /Users/robertobeth/repos/tree-canopy-spain/data/raw/pnoa/banyalbufar/manifest.csv. The list is cached once per municipality; reruns never need it again."
+  }
+}

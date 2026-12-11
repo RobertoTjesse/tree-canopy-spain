@@ -24,3 +24,38 @@ Measured with real data (`tree-canopy stage --city palma`, 21 s, `results/palma/
   ~21.7 GB (<150 GB cap). `data/raw/pnoa/palma/` is empty. **BLOCKED — MANUAL EXPORT REQUIRED:** export the CNIG
   "descarga múltiple" list for LIDA3_NPC03 and save as `data/raw/pnoa/palma/manifest.csv` (or put the LAZ files in
   that folder). Everything else continues without it.
+
+## P0 — pytest skeleton + synthetic city (done)
+`tests/synthetic_city.py` builds a 1 km city (LAZ 1.4, Catastro GML, OSM PBF, config) in a temp root; `pytest` = 9 passed (~21 s):
+config strictness, LOS unit test, stage→chm→itd→rule→publish end to end (7/7 planted trees found; building with a 4-tree cluster
+`has_3`, isolated one not), idempotent reruns (cached PNOA receipt, skipped CHM tile), per-tile `forget`, new-city config builder,
+admin failure message, PNOA manifest parser, and an AST check that no executable code mentions a city name.
+Legacy synthetic-LAZ artifacts moved to `data/legacy_synthetic/` (gitignored) so nothing synthetic sits in `data/outputs/`.
+
+## P2/P3 — chm + itd (code done, verified on the SYNTHETIC fixture only; Palma BLOCKED on PNOA)
+`chm.py` (PDAL HAG with halo, COG per tile, VRT, per-tile receipts/failure isolation, `--workers`), `itd.py` (smooth → maxima → watershed).
+Not run on real data: no LiDAR. ITD calibration against real crown-area distributions is therefore NOT done (METHOD.md).
+Performance budget (≤ 12 h whole chain) is unmeasured.
+
+## P4 — indicators
+- **Rule 300: computed for real on all 250,852 Palma building parts** (`tree-canopy rule --city palma`, ~3 s):
+  239,386 valued, 11,466 excluded `no_network`; 51.6 % of parts / **60.2 % dwelling-weighted** within 300 m of a ≥300 m² OSM park;
+  median walk 268 m. Green definition is strict (METHOD.md); entrance proxy is optimistic, node snapping pessimistic.
+- Rule 3 and Rule 30: implemented and tested on the fixture; **BLOCKED for Palma** (no CHM). Output columns are NA with status
+  `blocked_no_lidar`; nothing was imputed.
+
+## P5 — aggregate + publish (done for what is computable)
+`data/outputs/palma/`: dwellings.geoparquet (250,852 rows, spec columns + status/weight), barris.* (tier = districts, 5 units),
+districts.*, city.csv, coverage.md, map.html (offline; opened in a browser, switch works, rule-3/30 greyed as no data).
+Rollup `n_dwellings_declared` = 179,548 = Catastro's own total (a first version double-counted parts; fixed via `dwelling_weight`).
+
+## P6 — generality proof
+`tree-canopy new-city "Banyalbufar"` → `configs/cities/banyalbufar.yaml` (live Nominatim + Catastro ATOM → code 07007). `stage` + `rule` ran
+on REAL data on config alone: 1,608 parts / 652 buildings, rule 300 valued for 1,603. It needed ONE boundary fix (tier
+`municipality_only`, now a config switch) — see `docs/ADD-A-CITY.md`. Its chm/itd/rule3/rule30 are blocked on a manual PNOA export
+exactly like Palma (14 tiles, ~3.4 GB est.). The full chain on config alone is proven only on the synthetic fixture city.
+
+## Still blocked / needs the owner
+1. PNOA manifest export (CNIG, manual) for palma (89 tiles) — unblocks chm, itd, rule 3, rule 30, and ITD calibration.
+2. Palma barris layer (≈89) → `data/raw/admin/palma_barris.gpkg`; otherwise results stay at 5-district granularity.
+3. `pnoa_tile_size_m`/`pnoa_est_tile_mb` unverified until a real manifest is seen.

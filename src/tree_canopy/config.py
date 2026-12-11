@@ -51,6 +51,9 @@ class AdminLevels(_Strict):
     neighbourhood_osm_places: list[str]  # place=* polygons counted as barri
     neighbourhood_providers: list[AdminProvider]  # tried in order, first >= min_coverage wins
     min_coverage: float = Field(ge=0, le=1)
+    # True: when neither a neighbourhood nor a district layer reaches min_coverage, aggregate the whole municipality
+    # as ONE unit (small towns). False: fail loudly naming what is missing.
+    fallback_to_municipality: bool
 
 
 class Tuning(_Strict):

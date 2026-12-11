@@ -137,7 +137,7 @@ def make_config(root: Path, slug: str = "fixtown", tune: dict | None = None) -> 
         "catastro_municipality_codes": ["99001"],
         "admin_levels": {"municipality_osm_name": "Fixtown", "municipality_osm_level": 8, "district_osm_level": None,
                          "neighbourhood_osm_levels": [10], "neighbourhood_osm_places": ["suburb"],
-                         "min_coverage": 0.95, "neighbourhood_providers": [{"kind": "osm"}]},
+                         "min_coverage": 0.95, "fallback_to_municipality": False, "neighbourhood_providers": [{"kind": "osm"}]},
         "pnoa_coverage": "TEST", "pnoa_tile_size_m": 1000, "pnoa_est_tile_mb": 100, "pnoa_tile_keys": ["500-4400"],
         "pnoa_manifest_url": None, "osm_extract_url": "https://example.invalid/fixtown-latest.osm.pbf",
         "osm_clip_categories": ["green", "water", "paths"], "tuning": tuning(tune), "attribution": "synthetic",

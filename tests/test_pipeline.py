@@ -95,3 +95,41 @@ def test_no_city_names_in_code():
             if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)) and ast.get_docstring(node) is not None:
                 node.body = node.body[1:] or [ast.Pass()]
         assert "palma" not in ast.unparse(tree).lower(), f
+
+
+FEED = "<entry><title> 07007-BANYALBUFAR buildings</title></entry><entry><title> 07040-PALMA DE MALLORCA buildings</title></entry>"
+
+
+def test_new_city_builds_valid_config(tmp_path, monkeypatch):
+    from tree_canopy import newcity
+    geo = {"name": "Banyalbufar", "boundingbox": ["39.65", "39.70", "2.48", "2.56"],
+           "address": {"state": "Illes Balears", "postcode": "07191"}}
+    out = newcity.new_city("Banyalbufar", config_dir=tmp_path, geocoder=lambda n: geo, feed_fetcher=lambda c: FEED)
+    cfg = load_city_config("banyalbufar", config_dir=tmp_path)
+    assert cfg.catastro_municipality_codes == ["07007"] and cfg.epsg == 25831
+    assert cfg.osm_extract_url.endswith("islas-baleares-latest.osm.pbf")
+    with pytest.raises(FileExistsError):
+        newcity.new_city("Banyalbufar", config_dir=tmp_path, geocoder=lambda n: geo, feed_fetcher=lambda c: FEED)
+
+
+def test_admin_failure_names_what_is_missing(city_root):
+    from tree_canopy.sources import admin, catastro
+    cfg = load_city_config("fixtown")
+    cfg.admin_levels.neighbourhood_providers[0] = cfg.admin_levels.neighbourhood_providers[0]
+    cfg.admin_levels.neighbourhood_osm_places = ["quarter"]  # fixture only has suburb polygons -> 0 % coverage
+    dw, _ = catastro.load_dwellings(cfg)
+    with pytest.raises(admin.AdminSourceError, match="fallback_to_municipality"):
+        admin.resolve_admin(cfg, dw, force=True)
+    cfg.admin_levels.fallback_to_municipality = True
+    rep = admin.resolve_admin(cfg, dw, force=True)
+    assert rep["tier"] == "municipality_only"
+
+
+def test_pnoa_manifest_parsing_and_tile_keys(tmp_path):
+    from tree_canopy.sources import pnoa
+    m = tmp_path / "m.csv"
+    m.write_text("Nombre;Enlace\nPNOA_2022_BAL_470-4380_NPC03.laz;https://x.invalid/a?id=1\nbad name.txt;x\n")
+    es = pnoa.parse_manifest(m)
+    assert [(e.key, e.url) for e in es] == [("470-4380", "https://x.invalid/a?id=1")]
+    assert pnoa.tile_key(470123, 4380999, 2000) == "470-4380"
+    assert pnoa.tile_key(471999, 4381000, 2000) == "470-4380"
