@@ -1,21 +1,56 @@
-city: "palma"
+slug: palma
 display_name: "Palma de Mallorca"
-epsg: 25831 # ETRS89 / UTM Zone 31N
-bbox: [2.5500, 39.5000, 2.7800, 39.6500] # WGS84 Bounding Box
-catastro_municipality_code: "07040" # Palma
-geofabrik_url: "https://download.geofabrik.de/europe/spain/islas-baleares-latest.osm.pbf"
+region: "Illes Balears"
+epsg: 25831 # ETRS89 / UTM 31N
+bbox_wgs84: [2.55, 39.50, 2.78, 39.65]
+catastro_municipality_codes: ["07040"]
+
+admin_levels:
+  municipality_osm_name: "Palma"
+  municipality_osm_level: 8
+  district_osm_level: 9
+  neighbourhood_osm_levels: [10]
+  neighbourhood_osm_places: [suburb, neighbourhood, quarter]
+  min_coverage: 0.95
+  # Tried in order; first provider reaching min_coverage wins, otherwise the best one is used and
+  # the shortfall is reported. OSM measured 17.57 % over Palma dwellings (see STATUS.md / METHOD.md).
+  neighbourhood_providers:
+    - kind: osm
+    - kind: wfs # IDEIB — HTTP 403 from this host on 2026-12-11; IDE Palma geoportal times out
+      url: "https://ideib.caib.es/geoserver/ows"
+      layer: "space:ADMBARRIOS"
+    - kind: file # drop the Ajuntament de Palma barris shapefile/GeoJSON here to unblock
+      path: "data/raw/admin/palma_barris.gpkg"
+
 pnoa_coverage: "LIDA3_NPC03"
-mtn50_sheet: "0698"
-pilot_tiles: ["469-4380", "470-4380"]
-chm_resolution_m: 0.5
-chm_resolution_high_density: 0.5
-chm_resolution_low_density: 1.0
-min_tree_height_m: 2.0
-max_tree_height_m: 45.0
-building_mask_buffer_m: 0.75
-tile_halo_m: 30.0
-las_ground_classes: [2]
-las_veg_classes: [3, 4, 5]
-las_exclude_classes: [6, 7, 12, 71, 72, 73, 74]
-wfs_barris_layer: "space:ADMBARRIOS"
-attribution: "Obra derivada de LiDAR-PNOA-cob3 2022-2025 CC-BY 4.0 scne.es"
+pnoa_tile_size_m: 2000 # to be confirmed against the first real manifest
+pnoa_est_tile_mb: 250 # planning estimate only; real sizes land in the receipts ledger
+pnoa_manifest_url: null # CNIG web-exported CSV/links file; place it at data/raw/pnoa/palma/manifest.csv
+osm_extract_url: "https://download.geofabrik.de/europe/spain/islas-baleares-latest.osm.pbf"
+osm_clip_categories: [green, water, paths]
+
+tuning:
+  chm_resolution_m: 0.5
+  obstruction_resolution_m: 1.0
+  min_tree_height_m: 2.0
+  max_tree_height_m: 45.0
+  mask_buffer_m: 0.75
+  halo_m: 30.0
+  veg_classes: [3, 4, 5]
+  ground_classes: [2]
+  exclude_classes: [7, 12, 18]
+  itd_sigma_m: 0.75
+  itd_min_distance_m: 2.0
+  canopy_grid_m: 5.0
+  canopy_radius_m: 500.0
+  min_disc_land_ratio: 0.5
+  rule3_radius_m: 30.0
+  rule3_min_trees: 3
+  rule3_eye_height_m: 1.5
+  rule3_target_frac: 0.75
+  rule30_threshold_pct: 30.0
+  green_min_area_m2: 300.0
+  green_walk_max_m: 1500.0
+  snap_max_m: 75.0
+
+attribution: "Obra derivada de LiDAR-PNOA-cob3 2022-2025 CC-BY 4.0 scne.es; Catastro INSPIRE; © OpenStreetMap contributors (ODbL)"

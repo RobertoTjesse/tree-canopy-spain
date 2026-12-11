@@ -18,7 +18,21 @@ dependencies = [
     "numpy>=1.24.0",
     "scipy>=1.11.0",
     "scikit-image>=0.22.0",
+    "pyarrow>=14",
+    "pyproj>=3.6",
+    "networkx>=3.0",
+    "laspy[lazrs]>=2.5",
+    "osmium>=3.7",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+tree-canopy = "tree_canopy.cli:app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [build-system]
 requires = ["hatchling"]

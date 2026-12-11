@@ -1,62 +1,157 @@
-"""City pipeline configuration models."""
+"""City configuration and per-city paths.
+
+Every city-varying fact lives in ``configs/cities/<slug>.yaml``. The models forbid unknown keys and
+define NO defaults for city-varying fields, so a missing key fails loudly at load time instead of
+silently inheriting another city's value.
+"""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
-from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+def repo_root() -> Path:
+    return Path(os.environ.get("TREE_CANOPY_ROOT", Path(__file__).resolve().parents[2]))
 
 
-class CityConfig(BaseModel):
-    city: str
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class AdminProvider(_Strict):
+    """One way to obtain a polygon layer. ``kind`` is osm | wfs | file."""
+
+    kind: str
+    url: str | None = None  # wfs
+    layer: str | None = None  # wfs typeName, or OGR layer for file
+    path: str | None = None  # file (relative to repo root or absolute)
+    id_field: str | None = None
+    name_field: str | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "AdminProvider":
+        if self.kind not in {"osm", "wfs", "file"}:
+            raise ValueError(f"admin provider kind must be osm|wfs|file, got {self.kind!r}")
+        if self.kind == "wfs" and not (self.url and self.layer):
+            raise ValueError("wfs admin provider needs url and layer")
+        if self.kind == "file" and not self.path:
+            raise ValueError("file admin provider needs path")
+        return self
+
+
+class AdminLevels(_Strict):
+    municipality_osm_name: str  # name= of the admin_level=8 relation in OSM
+    municipality_osm_level: int
+    district_osm_level: int | None  # None: city has no district tier
+    neighbourhood_osm_levels: list[int]  # boundary=administrative levels counted as barri
+    neighbourhood_osm_places: list[str]  # place=* polygons counted as barri
+    neighbourhood_providers: list[AdminProvider]  # tried in order, first >= min_coverage wins
+    min_coverage: float = Field(ge=0, le=1)
+
+
+class Tuning(_Strict):
+    chm_resolution_m: float
+    obstruction_resolution_m: float
+    min_tree_height_m: float
+    max_tree_height_m: float
+    mask_buffer_m: float
+    halo_m: float
+    veg_classes: list[int]
+    ground_classes: list[int]
+    exclude_classes: list[int]
+    itd_sigma_m: float
+    itd_min_distance_m: float
+    canopy_grid_m: float
+    canopy_radius_m: float
+    min_disc_land_ratio: float
+    rule3_radius_m: float
+    rule3_min_trees: int
+    rule3_eye_height_m: float
+    rule3_target_frac: float
+    rule30_threshold_pct: float
+    green_min_area_m2: float
+    green_walk_max_m: float
+    snap_max_m: float
+
+
+class CityConfig(_Strict):
+    slug: str
     display_name: str
-    epsg: int = 25831
-    bbox: tuple[float, float, float, float]
-    catastro_municipality_code: str
-    geofabrik_url: str
-    pnoa_coverage: str = "LIDA3_NPC03"
-    mtn50_sheet: str = "0698"
-    pilot_tiles: list[str] = Field(default_factory=lambda: ["469-4380", "470-4380"])
-    chm_resolution_m: float = 0.5
-    chm_resolution_high_density: float = 0.5
-    chm_resolution_low_density: float = 1.0
-    min_tree_height_m: float = 2.0
-    max_tree_height_m: float = 45.0
-    building_mask_buffer_m: float = 0.75
-    tile_halo_m: float = 30.0
-    las_ground_classes: list[int] = Field(default_factory=lambda: [2])
-    las_veg_classes: list[int] = Field(default_factory=lambda: [3, 4, 5])
-    las_exclude_classes: list[int] = Field(
-        default_factory=lambda: [6, 7, 12, 71, 72, 73, 74]
-    )
-    wfs_barris_layer: str = "space:ADMBARRIOS"
-    attribution: str = "Obra derivada de LiDAR-PNOA-cob3 2022-2025 CC-BY 4.0 scne.es"
-    cnig_min_delay_s: float = 1.5
-    cnig_max_tile_bytes: int = 512 * 1024 * 1024
-    engine: Literal["auto", "pdal", "python"] = "auto"
+    region: str
+    epsg: int
+    bbox_wgs84: tuple[float, float, float, float]
+    catastro_municipality_codes: list[str]
+    admin_levels: AdminLevels
+    pnoa_coverage: str
+    pnoa_tile_size_m: int
+    pnoa_est_tile_mb: float
+    pnoa_tile_keys: list[str] | None = None
+    pnoa_manifest_url: str | None = None
+    osm_extract_url: str
+    osm_clip_categories: list[str]
+    tuning: Tuning
+    attribution: str
+
+    @model_validator(mode="after")
+    def _check(self) -> "CityConfig":
+        if not self.pnoa_tile_keys and not self.pnoa_manifest_url:
+            # Allowed: tile keys are then derived from bbox/footprint and the manifest must be
+            # supplied by hand-export. Explicit empty-string marker keeps this deliberate.
+            pass
+        w, s, e, n = self.bbox_wgs84
+        if not (w < e and s < n):
+            raise ValueError(f"bbox_wgs84 must be (west, south, east, north); got {self.bbox_wgs84}")
+        if not self.slug.replace("_", "").isalnum() or self.slug != self.slug.lower():
+            raise ValueError("slug must be lowercase alphanumeric/underscore")
+        return self
 
     @property
-    def raw_pnoa_dir(self) -> Path:
-        return REPO_ROOT / "data" / "raw" / "pnoa" / self.city
+    def paths(self) -> "CityPaths":
+        return CityPaths(self.slug)
+
+
+class CityPaths:
+    """All filesystem locations for one city — nothing is shared between cities."""
+
+    def __init__(self, slug: str, root: Path | None = None):
+        self.slug = slug
+        self.root = root or repo_root()
+
+    def _d(self, *parts: str) -> Path:
+        p = self.root.joinpath(*parts)
+        p.mkdir(parents=True, exist_ok=True)
+        return p
 
     @property
-    def interim_dir(self) -> Path:
-        return REPO_ROOT / "data" / "interim"
-
+    def raw_pnoa(self) -> Path: return self._d("data", "raw", "pnoa", self.slug)
     @property
-    def output_dir(self) -> Path:
-        return REPO_ROOT / "data" / "outputs" / self.city
+    def raw_catastro(self) -> Path: return self._d("data", "raw", "catastro", self.slug)
+    @property
+    def raw_osm(self) -> Path: return self._d("data", "raw", "osm")  # extracts are regional, shared
+    @property
+    def interim(self) -> Path: return self._d("data", "interim", self.slug)
+    @property
+    def chm(self) -> Path: return self._d("data", "interim", self.slug, "chm")
+    @property
+    def itd(self) -> Path: return self._d("data", "interim", self.slug, "itd")
+    @property
+    def outputs(self) -> Path: return self._d("data", "outputs", self.slug)
+    @property
+    def results(self) -> Path: return self._d("results", self.slug)
+    @property
+    def status_file(self) -> Path: return self.root / "STATUS.md"
 
 
-def load_city_config(city: str, config_dir: Path | None = None) -> CityConfig:
-    base = config_dir or (REPO_ROOT / "configs" / "cities")
-    path = base / f"{city}.yaml"
+def load_city_config(slug: str, config_dir: Path | None = None) -> CityConfig:
+    base = config_dir or (repo_root() / "configs" / "cities")
+    path = base / f"{slug}.yaml"
     if not path.exists():
         raise FileNotFoundError(f"City config not found: {path}")
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return CityConfig.model_validate(data)
+    cfg = CityConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    if cfg.slug != slug:
+        raise ValueError(f"{path.name}: slug {cfg.slug!r} does not match filename")
+    return cfg
