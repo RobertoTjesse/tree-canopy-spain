@@ -9,3 +9,5 @@ __pycache__/
 *.pyc
 .env
 .pixi/
+logs/
+.hermes-task/
