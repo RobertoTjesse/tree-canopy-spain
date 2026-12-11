@@ -3,6 +3,8 @@ data/interim/
 data/outputs/
 *.duckdb
 *.duckdb.wal
+.venv/
+venv/
 __pycache__/
 *.pyc
 .env

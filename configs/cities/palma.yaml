@@ -4,9 +4,18 @@ epsg: 25831 # ETRS89 / UTM Zone 31N
 bbox: [2.5500, 39.5000, 2.7800, 39.6500] # WGS84 Bounding Box
 catastro_municipality_code: "07040" # Palma
 geofabrik_url: "https://download.geofabrik.de/europe/spain/islas-baleares-latest.osm.pbf"
+pnoa_coverage: "LIDA3_NPC03"
+mtn50_sheet: "0698"
+pilot_tiles: ["469-4380", "470-4380"]
+chm_resolution_m: 0.5
 chm_resolution_high_density: 0.5
 chm_resolution_low_density: 1.0
 min_tree_height_m: 2.0
 max_tree_height_m: 45.0
 building_mask_buffer_m: 0.75
 tile_halo_m: 30.0
+las_ground_classes: [2]
+las_veg_classes: [3, 4, 5]
+las_exclude_classes: [6, 7, 12, 71, 72, 73, 74]
+wfs_barris_layer: "space:ADMBARRIOS"
+attribution: "Obra derivada de LiDAR-PNOA-cob3 2022-2025 CC-BY 4.0 scne.es"
