@@ -55,24 +55,24 @@ def _class_ranges(classes: list[int]) -> str:
     return ",".join(f"Classification[{c}:{c}]" for c in classes)
 
 
-def build_pipeline(cfg: CityConfig, key: str, files: list[Path], veg_out: Path, obs_out: Path) -> list:
+def build_pipeline(cfg: CityConfig, key: str, files: list[Path], out: Path, kind: str) -> list:
+    """One PDAL pipeline per product (PDAL runs a single leaf per pipeline), kind = 'veg' | 'obs'."""
     t = cfg.tuning
     x0, y0, x1, y1 = tile_bounds(cfg, key)
     h = t.halo_m
     p: list = [{"type": "readers.las", "filename": str(f), "override_srs": f"EPSG:{cfg.epsg}"} for f in files]
-    p.append({"type": "filters.merge"} if len(files) > 1 else {"type": "filters.stats", "enumerate": "Classification"})
+    if len(files) > 1:
+        p.append({"type": "filters.merge"})
     p.append({"type": "filters.crop", "bounds": f"([{x0 - h},{x1 + h}],[{y0 - h},{y1 + h}])"})
     for c in t.exclude_classes:
         p.append({"type": "filters.range", "limits": f"Classification![{c}:{c}]"})
     p.append({"type": "filters.hag_nn", "count": 8, "max_distance": 100})
-    p.append({"type": "filters.range", "limits": "HeightAboveGround[0:" + str(t.max_tree_height_m + 60) + "]", "tag": "hag"})
-    bounds = f"([{x0},{x1}],[{y0},{y1}])"
-    p.append({"type": "filters.range", "inputs": ["hag"], "limits": _class_ranges(t.veg_classes), "tag": "veg"})
-    p.append({"type": "writers.gdal", "inputs": ["veg"], "filename": str(veg_out), "resolution": t.chm_resolution_m,
-              "output_type": "max", "dimension": "HeightAboveGround", "bounds": bounds, "nodata": NODATA,
-              "data_type": "float32", "gdaldriver": "GTiff"})
-    p.append({"type": "writers.gdal", "inputs": ["hag"], "filename": str(obs_out), "resolution": t.obstruction_resolution_m,
-              "output_type": "max", "dimension": "HeightAboveGround", "bounds": bounds, "nodata": NODATA,
+    p.append({"type": "filters.range", "limits": "HeightAboveGround[0:" + str(t.max_tree_height_m + 60) + "]"})
+    if kind == "veg":
+        p.append({"type": "filters.range", "limits": _class_ranges(t.veg_classes)})
+    res = t.chm_resolution_m if kind == "veg" else t.obstruction_resolution_m
+    p.append({"type": "writers.gdal", "filename": str(out), "resolution": res, "output_type": "max",
+              "dimension": "HeightAboveGround", "bounds": f"([{x0},{x1}],[{y0},{y1}])", "nodata": NODATA,
               "data_type": "float32", "gdaldriver": "GTiff"})
     return p
 
@@ -114,11 +114,11 @@ def process_tile(cfg: CityConfig, key: str, buildings: gpd.GeoDataFrame | None) 
     with tempfile.TemporaryDirectory(dir=out_dir) as td:
         td = Path(td)
         veg_t, obs_t = td / "veg.tif", td / "obs.tif"
-        pipe = build_pipeline(cfg, key, files, veg_t, obs_t)
-        (td / "p.json").write_text(json.dumps(pipe))
-        r = subprocess.run(["pdal", "pipeline", str(td / "p.json")], capture_output=True, text=True)
-        if r.returncode != 0:
-            raise RuntimeError(f"pdal failed for tile {key}: {r.stderr.strip()[-600:]}")
+        for kind, dst in (("veg", veg_t), ("obs", obs_t)):
+            (td / f"{kind}.json").write_text(json.dumps(build_pipeline(cfg, key, files, dst, kind)))
+            r = subprocess.run(["pdal", "pipeline", str(td / f"{kind}.json")], capture_output=True, text=True)
+            if r.returncode != 0 or not dst.exists():
+                raise RuntimeError(f"pdal ({kind}) failed for tile {key}: {(r.stderr or r.stdout).strip()[-600:]}")
         stats = mask_buildings(veg_t, buildings, cfg.tuning.mask_buffer_m, cfg.tuning.min_tree_height_m,
                                cfg.tuning.max_tree_height_m) if buildings is not None else {}
         _cog(veg_t, out_dir / f"{key}_veg.tif")
