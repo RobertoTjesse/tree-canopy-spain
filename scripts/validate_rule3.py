@@ -8,6 +8,7 @@ import sys
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import rasterio
 from pyproj import Transformer
 
 from tree_canopy.config import load_city_config
@@ -62,6 +63,7 @@ def window(x, y):
 
 
 tbl = r3.disc_table(R)
+vis_ds = rasterio.open(cfg.paths.outputs / "tree_visibility.tif")   # dwelling value = MAX over the polygon; the per-tree check is at the point pixel
 mismatch = 0
 for label, pool, k in picks:
     sel = pool.sample(min(k, len(pool)), random_state=int(rng.integers(1e6)))
@@ -86,11 +88,12 @@ for label, pool, k in picks:
             seen += v
             lon, lat = ll.transform(tx[i], ty[i])
             lines.append((np.hypot(tx[i] - x, ty[i] - y), lat, lon, th[i], v))
-        flag = "" if seen == d.trees_visible else "   <-- MISMATCH with raster"
-        mismatch += seen != d.trees_visible
+        cv = int(next(vis_ds.sample([(x, y)]))[0])
+        flag = "" if seen == cv else "   <-- MISMATCH with raster"
+        mismatch += seen != cv
         lon, lat = ll.transform(x, y)
         print(f"\n[{label}] {d['name']}  {d.dwelling_id}\n  point  UTM {x:.1f}, {y:.1f}   lat/lon {lat:.6f}, {lon:.6f}   "
-              f"roof/surface {a[pr, pc]:.1f} m   trees_visible(raster)={d.trees_visible}  recomputed={seen}  "
+              f"roof/surface {a[pr, pc]:.1f} m   raster@point={cv}  polygon-max={d.trees_visible}  recomputed@point={seen}  "
               f"trees within 32 m (point dist)={len(lines)}{flag}")
         for dd, la, lo, h, v in sorted(lines)[:12]:
             print(f"    tree {dd:5.1f} m away  h={h:4.1f} m  lat/lon {la:.6f}, {lo:.6f}  {'VISIBLE' if v else 'blocked'}")

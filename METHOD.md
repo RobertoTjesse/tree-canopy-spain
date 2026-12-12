@@ -46,9 +46,14 @@ the Zuid-Holland pipeline: for every tree, a viewshed; a pixel's value = number 
   is cropped to the inner tile before writing (uint16, per-tile GeoTIFF in `data/interim/<city>/viewshed/`, mosaic = COG
   `data/outputs/<city>/tree_visibility.tif`). **No NoData value: 0 = no tree sees this pixel.** Area outside processed tiles (tiles without
   any dwelling) is also 0.
-- **Prefilter**: only trees within 30 m of any dwelling point contribute (Palma: 1,337,909 → 255,286). Vectorised in numpy
+- **Prefilter**: only trees within 30 m of any dwelling polygon contribute (Palma: 1,337,909 → 292,765; it was 255,286 within 30 m of a centroid, which would drop trees that see the far side of a large part). Vectorised in numpy
   (`visible_from_trees`: trees × 2,821 disc pixels × ≤ 29 samples), tiles in 6 spawned worker processes: whole city in ~2 min.
-- **Dwelling value** = accumulator at the dwelling point's pixel; `has_3` = ≥ 3; no LiDAR at that pixel ⇒ excluded `no_lidar_coverage`.
+- **Dwelling value** = **MAX of the accumulator over the Catastro buildingpart polygon** (owner decision: a home sees the trees if any
+  part of it does). Pixels whose centre is inside the polygon, plus the representative-point pixel (so max >= the old centroid value);
+  parts with no pixel centre inside fall back to every pixel they touch. Vectorised: one label raster per 500 m tile (`rasterio.features.rasterize`),
+  one `np.maximum.at`; parts spanning a tile edge are handled in each tile and max-merged; the ~58 overlapping part pairs go to a second
+  label layer. `has_3` = value >= 3; no LiDAR under any pixel of the part => `no_lidar_coverage`. Palma, dwelling-weighted >= 3: 45.9 % (centroid) -> 71.0 % (polygon max).
+  Caution: max is an extreme-value statistic, so it rises with part size; compare cities only with the same sampling rule.
 - **Ordering / SIGBUS**: `rule.py` runs the raster work (rule 30, rule 3) BEFORE rule 300; rule 300's OSM routing leaves GDAL state that
   makes `obs.vrt` reads die with SIGBUS (exit 138). Rule-3 workers are `spawn`ed (fresh GDAL) and VRT windows are read without
   `boundless=True` (`chm.read_clipped`).
@@ -62,6 +67,16 @@ the Zuid-Holland pipeline: for every tree, a viewshed; a pixel's value = number 
   can still be counted.
 - Dwellings with no LiDAR at their own pixel ⇒ excluded `no_lidar_coverage`. Validation: `scripts/validate_rule3.py` (distribution per
   district, ten dwellings recomputed tree-by-tree against the raster, one tree's viewshed).
+
+## Audits (Palma, `scripts/diagnostics/`, logs in `logs/`)
+- **Rule 30 = 0.0 % in Centre / Llevant is real, not a bug** (`audit_rule30.py`): canopy_pct_500m max is 18.3 % (Centre) and 20.2 % (Llevant),
+  p99 18.1 / 18.5 %; threshold is on the same 0-100 scale; a direct disc recomputation from veg.vrt/obs.vrt matches the pipeline to 0.1 pt; denominator
+  is land (LiDAR-covered) area, discs with < 50 % land are excluded (`truncated_disc`: 4,922 in Centre, 1,759 in Llevant - the seafront), not extrapolated.
+  CHM canopy (>= 2 m, buildings masked) is ~3x the Meta 1 m canopy for the same dwellings (Centre 13.5 vs 4.4 %), r = 0.95.
+- **Tall crowns** (`audit_tall_crowns.py`, `audit_tall_context.py`, `rule3_tall_filters.py`): 43,971 crowns (3.29 %) > 20 m, 244 > 35 m. Of the 244: 108 lie <= 2 m from a Catastro
+  footprint (just outside the 0.75 m mask buffer; median crown 2.9 m2 - rooftop/parapet/facade returns), 64 are 2-25 m away, 72 are > 25 m away (25 on Cabrera, 38-44 m: implausible
+  for the vegetation there). Not filtered in production. Rule 3 dwelling-weighted >= 3: all crowns 71.00 %, drop 108 rooftop-signature crowns 70.66 %, drop all 244 (> 35 m) 70.58 %.
+- Urban/woodland split and palm proxy: `coverage.md` (fragments from `urban_forest_split.py`, `palm_proxy.py`).
 
 ## Rule 30 (fixture only; Palma BLOCKED)
 - Pixel-based: canopy = veg-CHM pixels ≥ min height (2 m) outside buildings buffered 0.75 m; land = LiDAR-covered area (any non-excluded

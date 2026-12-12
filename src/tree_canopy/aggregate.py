@@ -74,6 +74,6 @@ def write_coverage(cfg: CityConfig, df: pd.DataFrame, admin_rep: dict, status: d
     unassigned = int(df["barri_id"].isna().sum())
     L += ["", f"Dwellings outside any aggregation polygon: {unassigned:,}", ""]
     if out == cfg.paths.outputs:  # canopy-source sections (written by rule.py into canopy_<src>/comparison.md) survive reruns
-        for frag in sorted(out.glob("canopy_*/comparison.md")):
-            L += ["", frag.read_text(encoding="utf-8")]
+        for frag in sorted(out.glob("canopy_*/comparison.md")) + sorted(out.glob("coverage_fragments/*.md")):
+            L += ["", frag.read_text(encoding="utf-8")]  # written by scripts/diagnostics (urban/forest split, palm proxy)
     (out / "coverage.md").write_text("\n".join(L), encoding="utf-8")
