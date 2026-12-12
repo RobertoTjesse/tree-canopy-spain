@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -89,6 +90,7 @@ class CityConfig(_Strict):
     bbox_wgs84: tuple[float, float, float, float]
     catastro_municipality_codes: list[str]
     admin_levels: AdminLevels
+    canopy_source: Literal["meta1m", "tcd", "mdsnv", "worldcover", "chm"]
     pnoa_coverage: str
     pnoa_tile_size_m: int
     pnoa_est_tile_mb: float

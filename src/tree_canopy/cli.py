@@ -48,6 +48,17 @@ def itd(city: str = City, force: bool = Force, workers: int = Workers, tile: Opt
 
 
 @app.command()
+def canopy(city: str = City, force: bool = Force) -> None:
+    """Fetch the LiDAR-free canopy source named by canopy_source and build the rule-30 canopy/land grids."""
+    from .sources import canopy as cn
+    try:
+        cn.build(load_city_config(city), force=force, log=typer.echo)
+    except (cn.CredentialsRequired, cn.ManualFileRequired) as e:
+        typer.echo(f"canopy: {e}", err=True)
+        raise typer.Exit(2)
+
+
+@app.command()
 def rule(city: str = City) -> None:
     """Rules 3 / 30 / 300 per dwelling, then barri/district/city rollups + coverage.md."""
     from .rule import run_rule

@@ -46,6 +46,28 @@ Format: choice → why → effect on indicator values.
   centred on the dwelling's 5 m cell (≤ 3.5 m position error). Discs with < 50 % of the full disc as land are excluded as
   `truncated_disc` (never extrapolated). Effect: masking buildings with a buffer removes some overhanging crown → slightly lower canopy.
 
+## Rule 30 without LiDAR — canopy sources (`canopy_source`, `tree-canopy canopy`)
+Palma rule 30 is currently computed from **`meta1m`**: Meta/WRI Global Canopy Height (v6 float, 1.19 m Web-Mercator pixels, AWS Open
+Data bucket `dataforgood-fb-data`, anonymous HTTPS; Palma = quadkey tiles 122000031 + 122000120, 216 MB each, SHA-256 in
+`data/raw/canopy/palma/receipts.jsonl`). A staged LiDAR CHM always wins over `canopy_source`; `rule3` never uses these sources.
+- Canopy = height ≥ `min_tree_height_m` (2 m), nearest-neighbour warped to a 1 m EPSG:25831 grid (binary; no sub-pixel fraction).
+  Buildings are NOT masked (the LiDAR path masks them with a 0.75 m buffer), so overhanging crowns count. Effect: slightly higher than the CHM path.
+- Land = pixels inside an OSM-coastline land polygon minus OSM inland water (the model has no no-data over the sea). Same
+  `canopy_radius_m` / `min_disc_land_ratio` (0.5 → `truncated_disc`) / 5 m FFT disc logic as the CHM path (`rule30_from_grids`).
+- Extent = config bbox ∪ staged dwellings within 6 km of it, +700 m. Cabrera (49 parts) is outside → `no_lidar_coverage`, reported.
+- Model caveats (direction): a canopy-height *model* trained on ALS/GEDI/satellite imagery, not a measurement. Small or young street trees and
+  trees under 2 m are likely under-detected (pushes cover DOWN, so `has_30` too); tall-tree height is known to be underestimated; the
+  v6 product is a 2018–2020 composite so recent planting/loss is missing. Treat as ±several percentage points, not as parity with the Dutch BKB.
+- Not interchangeable for rule 3: 10 m (`tcd`, `worldcover`) and 2.5 m (`mdsnv`) canopy keeps the **aggregate cover** (rule 30 survives
+  aggregation to a 500 m disc) but loses **individual crowns** and the height/obstruction surface that rule 3 (≥ 3 trees *visible* within
+  30 m) needs. Even the 1 m model is smoothed and not an ITD input. So with a LiDAR-free source rule 3 stays `blocked_no_lidar`.
+- `tcd` (Copernicus HRL TCD 10 m, same definition as BKB; two tiles E36N18 + E37N18 for Palma) is implemented but unfetched: STAC works
+  anonymously, the asset needs CDSE S3 keys. `mdsnv` needs a manual file drop. `worldcover` is a tree/not-tree mask (binary cover per 10 m pixel).
+- **Which source made which number:** rule 30 in `data/outputs/palma/canopy_meta1m/` = Meta 1 m. Rule 300 everywhere = OSM. Rule 3 = none.
+  Main `data/outputs/palma/{dwellings,barris,…}` are the earlier OSM-only outputs (rule 30 NA); only `coverage.md` gained the comparison section.
+- The side-by-side "OSM" column is a **new proxy** (share of land within 500 m that is OSM park ≥ 300 m²), because no OSM-derived canopy
+  figure existed. It is a floor (no street trees, gardens, woodland), so it must not be read as a competing estimate of canopy.
+
 ## CHM / ITD
 - PDAL `filters.hag_nn` on class 2 ground (PNOA-classified), 30 m halo from neighbouring tiles; veg = classes 3,4,5 max HAG at 0.5 m;
   obstruction = all non-excluded returns max HAG at 1 m. Two PDAL invocations per tile (PDAL runs one leaf per pipeline).

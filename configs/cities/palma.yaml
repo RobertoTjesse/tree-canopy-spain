@@ -23,6 +23,8 @@ admin_levels:
     - kind: file # drop the Ajuntament de Palma barris shapefile/GeoJSON here to unblock
       path: "data/raw/admin/palma_barris.gpkg"
 
+# Rule-30 canopy input when no LiDAR CHM is staged (a staged CHM always wins): meta1m|tcd|mdsnv|worldcover|chm
+canopy_source: meta1m
 pnoa_coverage: "LIDA3_NPC03"
 pnoa_tile_size_m: 2000 # to be confirmed against the first real manifest
 pnoa_est_tile_mb: 250 # planning estimate only; real sizes land in the receipts ledger

@@ -90,3 +90,43 @@ def rule30(cfg: CityConfig, dwellings) -> pd.DataFrame:
     res = rule30_from_grids(canopy, land, xs, ys, x0, ytop, cell, r, t.min_disc_land_ratio, t.rule30_threshold_pct)
     res.insert(0, "dwelling_id", dwellings["dwelling_id"].to_numpy())
     return res
+
+
+def load_canopy_grids(cfg: CityConfig):
+    """Grids written by ``tree-canopy canopy`` (sources/canopy.py): canopy m2 + land m2 per canopy_grid_m cell."""
+    from ..sources.canopy import grids_path
+    z = np.load(grids_path(cfg))
+    return z["canopy"], z["land"], float(z["x0"]), float(z["ytop"]), float(z["cell"])
+
+
+def rule30_canopy(cfg: CityConfig, dwellings) -> pd.DataFrame:
+    """Rule 30 from a LiDAR-free canopy source: same disc/land/truncation logic as the CHM path."""
+    t = cfg.tuning
+    canopy, land, x0, ytop, cell = load_canopy_grids(cfg)
+    res = rule30_from_grids(canopy, land, dwellings["x"].to_numpy(), dwellings["y"].to_numpy(), x0, ytop, cell,
+                            t.canopy_radius_m, t.min_disc_land_ratio, t.rule30_threshold_pct)
+    res.insert(0, "dwelling_id", dwellings["dwelling_id"].to_numpy())
+    return res
+
+
+def osm_green_pct(cfg: CityConfig, dwellings, green) -> pd.DataFrame:
+    """BASELINE PROXY (not a canopy measure): % of land within 500 m that is an OSM public park (>= green_min_area_m2).
+
+    Rasterised at cell/2 on the canopy grid, with the same land denominator and truncation rule as the canopy path,
+    so the two columns differ only in the numerator.
+    """
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+    t = cfg.tuning
+    _, land, x0, ytop, cell = load_canopy_grids(cfg)
+    g = green[green.geometry.area >= t.green_min_area_m2]
+    sub = 2
+    H, W = land.shape
+    m = rasterize([(geom, 1) for geom in g.geometry], out_shape=(H * sub, W * sub),
+                  transform=from_origin(x0, ytop, cell / sub, cell / sub), fill=0, dtype="uint8")
+    park = m.reshape(H, sub, W, sub).mean(axis=(1, 3)).astype("float32") * cell * cell
+    park = np.minimum(park, land)
+    res = rule30_from_grids(park, land, dwellings["x"].to_numpy(), dwellings["y"].to_numpy(), x0, ytop, cell,
+                            t.canopy_radius_m, t.min_disc_land_ratio, t.rule30_threshold_pct)
+    return res.rename(columns={"canopy_pct_500m": "osm_green_pct_500m", "has_30": "osm_green_has_30",
+                               "rule30_status": "osm_green_status"}).assign(dwelling_id=dwellings["dwelling_id"].to_numpy())

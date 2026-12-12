@@ -25,6 +25,7 @@ admin_levels:
   fallback_to_municipality: true
   neighbourhood_providers:
   - kind: osm
+canopy_source: meta1m
 pnoa_coverage: LIDA3_NPC03
 pnoa_tile_size_m: 2000
 pnoa_est_tile_mb: 250

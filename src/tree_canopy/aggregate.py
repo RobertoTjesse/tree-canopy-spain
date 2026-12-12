@@ -32,8 +32,9 @@ def _roll(df: pd.DataFrame, by: str) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def aggregate(cfg: CityConfig, g: gpd.GeoDataFrame, layers: dict, status: dict) -> dict:
-    out = cfg.paths.outputs
+def aggregate(cfg: CityConfig, g: gpd.GeoDataFrame, layers: dict, status: dict, out=None) -> dict:
+    out = out or cfg.paths.outputs
+    out.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame(g.drop(columns="geometry"))
     rep = json.loads((cfg.paths.interim / "admin_coverage.json").read_text())
     barris = _roll(df, "barri_id").merge(layers["barri"], left_on="barri_id", right_on="unit_id", how="left")
@@ -47,11 +48,12 @@ def aggregate(cfg: CityConfig, g: gpd.GeoDataFrame, layers: dict, status: dict) 
         d.drop(columns="geometry").to_csv(out / "districts.csv", index=False)
     city = _roll(df.assign(city=cfg.slug), "city")
     city.to_csv(out / "city.csv", index=False)
-    write_coverage(cfg, df, rep, status)
+    write_coverage(cfg, df, rep, status, out)
     return {"barris": len(barris), "city": city.iloc[0].to_dict()}
 
 
-def write_coverage(cfg: CityConfig, df: pd.DataFrame, admin_rep: dict, status: dict) -> None:
+def write_coverage(cfg: CityConfig, df: pd.DataFrame, admin_rep: dict, status: dict, out=None) -> None:
+    out = out or cfg.paths.outputs
     n = len(df)
     L = [f"# Coverage — {cfg.display_name} ({cfg.slug})", "",
          f"Rows (Catastro buildingparts): {n:,}. Catastro-declared dwellings in those buildings: "
@@ -71,4 +73,7 @@ def write_coverage(cfg: CityConfig, df: pd.DataFrame, admin_rep: dict, status: d
         L.append(f"  - {p['kind']}: {p['status']} " + (f"coverage {p['coverage']:.2%}" if p["status"] == "ok" else p.get("error", "")[:160]))
     unassigned = int(df["barri_id"].isna().sum())
     L += ["", f"Dwellings outside any aggregation polygon: {unassigned:,}", ""]
-    (cfg.paths.outputs / "coverage.md").write_text("\n".join(L), encoding="utf-8")
+    if out == cfg.paths.outputs:  # canopy-source sections (written by rule.py into canopy_<src>/comparison.md) survive reruns
+        for frag in sorted(out.glob("canopy_*/comparison.md")):
+            L += ["", frag.read_text(encoding="utf-8")]
+    (out / "coverage.md").write_text("\n".join(L), encoding="utf-8")

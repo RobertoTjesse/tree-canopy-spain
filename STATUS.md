@@ -59,3 +59,21 @@ exactly like Palma (14 tiles, ~3.4 GB est.). The full chain on config alone is p
 1. PNOA manifest export (CNIG, manual) for palma (89 tiles) — unblocks chm, itd, rule 3, rule 30, and ITD calibration.
 2. Palma barris layer (≈89) → `data/raw/admin/palma_barris.gpkg`; otherwise results stay at 5-district granularity.
 3. `pnoa_tile_size_m`/`pnoa_est_tile_mb` unverified until a real manifest is seen.
+
+## CNIG recon (Hermes, 2026-12-11 23:20) — for the next attempt
+- Host reaches CNIG fine: `index.jsp` HTTP 200. The **cloud browser** fails (ERR_EMPTY_RESPONSE through the proxy) — use curl from the host, not the browser tool.
+- Product pages are clean URLs; 3rd coverage = `https://centrodedescargas.cnig.es/CentroDescargas/lidar-tercera-cobertura` (229 KB, real content).
+- That page carries a POST form to **`listaFicheros`** with `codSerie=LIDA3`, `codAgr=MOMDT`, plus `codProvincia` / `codIne` / `numPagina` / `secuencial` / `codNumMD`. Tiles are listed **per MTN50 sheet** (Palma = sheet `0698`), 1×1 km files at 5 pts/m² for LIDA3.
+- Per-file detail endpoint: **`detalleArchivo?sec=<secuencial>`**.
+- POSTing `listaFicheros` / `resultados-busqueda` (keySearchCab="PNOA hoja 698", "Lidar Palma") returns a page shell with **zero file rows** → results are fetched client-side behind a session/nav token. Not worth more reverse-engineering; a human export is cheaper.
+
+## Canopy source adapters (addendum) — rule 30 for Palma now computed from Meta/WRI 1 m canopy height
+- `sources/canopy.py`, `canopy_source` (required, validated: meta1m|tcd|mdsnv|worldcover|chm), `tree-canopy canopy --city <slug> [--force]`, receipts under
+  `data/raw/canopy/<slug>/` and `data/interim/<slug>/canopy/`. 15 tests green (6 new, network-free).
+- **meta1m: REAL data fetched anonymously** (2 tiles, 432 MB total). Palma rule 30: 250,332 parts valued, 520 excluded (471 truncated_disc, 49 Cabrera outside extent);
+  5.9 % of parts / 3.0 % dwelling-weighted have ≥ 30 % canopy within 500 m; mean 9.7 %, median 6.2 %. Written to `data/outputs/palma/canopy_meta1m/`;
+  side-by-side vs an OSM-park proxy is in `data/outputs/palma/coverage.md`. Existing OSM outputs untouched (only coverage.md gained a section).
+- tcd: STAC search verified live (items E36N18, E37N18), download gated -> `CredentialsRequired` with instructions. Not fetched.
+- mdsnv: CNIG product page fetchable only WITH a browser User-Agent (curl default UA gets an empty reply); parser verified on live page (20 rows/page, pagination
+  and per-sheet listing still need the client-side form) — manual file drop required. Not fetched.
+- worldcover: S3 object reachable (HEAD 200), adapter implemented, not run. Rule 3 stays blocked (needs LiDAR CHM).

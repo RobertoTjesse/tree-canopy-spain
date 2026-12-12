@@ -83,7 +83,7 @@ def build_config(name: str, geo: dict, feed_xml: str, osm_level: int = 8) -> dic
             "neighbourhood_osm_places": ["suburb", "neighbourhood", "quarter"],
             "min_coverage": 0.95, "fallback_to_municipality": True, "neighbourhood_providers": [{"kind": "osm"}],
         },
-        "pnoa_coverage": "LIDA3_NPC03", "pnoa_tile_size_m": 2000, "pnoa_est_tile_mb": 250,
+        "canopy_source": "meta1m", "pnoa_coverage": "LIDA3_NPC03", "pnoa_tile_size_m": 2000, "pnoa_est_tile_mb": 250,
         "pnoa_manifest_url": None,
         "osm_extract_url": f"https://download.geofabrik.de/europe/spain/{gf}-latest.osm.pbf",
         "osm_clip_categories": ["green", "water", "paths"],
