@@ -188,12 +188,28 @@ def main() -> None:
     for lyr in order:
         project.addMapLayer(lyr, False)
 
+    # terrain source for 3D: the absolute DSM. Hidden by default (it is a surface, not a paint layer)
+    # so nothing is draped over the result; scripts/qgis_open_3d.py picks it up by name.
+    terrain_path = RAS / "terrain_dsm.tif"
+    terrain = None
+    if terrain_path.exists():
+        terrain = QgsRasterLayer(str(terrain_path), "DSM (3D terrain)", "gdal")
+        if terrain.isValid():
+            project.addMapLayer(terrain, False)
+        else:
+            print("WARN: terrain COG present but did not load")
+            terrain = None
+
     root = project.layerTreeRoot()
     # first child in the tree is drawn LAST (on top), so the result group goes in first
     g_res = root.insertGroup(0, "Result — 3-30-300 (kies één laag per indicator)")
     g_trees = root.insertGroup(1, "Bomen en zichtbaarheid")
     g_adm = root.insertGroup(2, "Bestuurlijke grenzen")
-    g_base = root.insertGroup(3, "Basemap")
+    group_3d = root.insertGroup(3, "3D (real roofs)")
+    if terrain is not None:
+        group_3d.addLayer(terrain)
+        group_3d.findLayer(terrain.id()).setItemVisibilityChecked(False)  # terrain source, invisible
+    g_base = root.insertGroup(4, "Basemap")
     for lyr, grp in ((water, g_base), (woodland, g_base), (green, g_base), (paths, g_base),
                      (buildings, g_base), (vis, g_trees), (trees, g_trees),
                      (districts, g_adm), (muni, g_adm)):
