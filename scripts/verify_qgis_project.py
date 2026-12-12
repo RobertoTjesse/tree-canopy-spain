@@ -30,6 +30,17 @@ if not project.read(str(qgz)):
 bad = [lyr.name() for lyr in project.mapLayers().values() if not lyr.isValid()]
 print(f"layers: {len(project.mapLayers())}, invalid: {bad or 'none'}, crs: {project.crs().authid()}")
 
+# 3D views: get3DViews() is not exposed to Python, so read them from the XML
+import re
+
+blocks = re.findall(r"<mapViewDocks3D>(.*?)</mapViewDocks3D>", xml, re.S)
+views = re.findall(r'<view name="([^"]+)"(.*?)</view>', blocks[0], re.S) if blocks else []
+print(f"3D views in project: {len(views)} {[v[0] for v in views]}")
+for vname, body in views:
+    has_terrain = "<dem" in body or "terrain" in body.lower()
+    print(f"  '{vname}': settings <qgis3d>={('<qgis3d' in body)}, terrain settings={has_terrain}, "
+          f"{len(body)} chars")
+
 # 3. what is visible on open. QgsMapSettings.setLayers() takes TOP-to-bottom order (first = topmost),
 #    so pass the tree order as-is; reversing it paints the grey basemap over the result.
 root = project.layerTreeRoot()

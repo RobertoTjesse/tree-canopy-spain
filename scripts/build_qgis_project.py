@@ -104,6 +104,43 @@ def setup_3d(buildings: QgsVectorLayer, trees: QgsVectorLayer) -> None:
         print(f"WARN: 3D renderers skipped ({exc})")
 
 
+def build_3d_view_xml(project, terrain, layers, extent, name="Palma 3D") -> str | None:
+    """Serialise a 3D view with Qgs3DMapSettings::writeXml and wrap it the way QGIS stores views.
+
+    QgsMapViewsManager.register3DViewSettings() is not exposed to Python, so the block is generated
+    here and injected into <qgis> afterwards — schema comes from QGIS itself, not from guesswork.
+    """
+    try:
+        from qgis._3d import Qgs3DMapSettings, QgsDemTerrainSettings
+        from qgis.core import QgsReadWriteContext
+        from qgis.PyQt.QtXml import QDomDocument
+    except Exception as exc:  # noqa: BLE001
+        print(f"WARN: 3D view skipped ({exc})")
+        return None
+
+    settings = Qgs3DMapSettings()
+    settings.setCrs(project.crs())
+    settings.setExtent(extent)
+    settings.setLayers(layers)
+    settings.setBackgroundColor(QColor("#dce6ef"))
+    if terrain is not None:
+        t = QgsDemTerrainSettings()
+        t.setLayer(terrain)
+        t.setVerticalScale(1.5)
+        settings.setTerrainSettings(t)
+    settings.setTerrainVerticalScale(1.5)
+    settings.setTerrainShadingEnabled(True)
+
+    doc = QDomDocument()
+    view = doc.createElement("view")
+    view.setAttribute("name", name)
+    view.appendChild(settings.writeXml(doc, QgsReadWriteContext()))
+    doc.appendChild(view)
+    xml = doc.toString()
+    inner = xml[xml.index("<view"):xml.rindex("</view>") + len("</view>")]
+    return f"<mapViewDocks3D>{inner}</mapViewDocks3D>"
+
+
 def main() -> None:
     app = QgsApplication([], False)
     app.initQgis()
@@ -233,10 +270,12 @@ def main() -> None:
     from qgis.core import QgsRectangle, QgsReferencedRectangle
 
     focus_file = BASE / "focus_bbox.json"
+    view_extent = muni.extent()
     if focus_file.exists():
         f = json.loads(focus_file.read_text())
         rect = QgsRectangle(f["xmin"], f["ymin"], f["xmax"], f["ymax"])
         project.viewSettings().setDefaultViewExtent(QgsReferencedRectangle(rect, project.crs()))
+        view_extent = rect
         print(f"default view: {rect.toString(1)}")
 
     if not project.write(str(PROJECT)):
@@ -252,6 +291,15 @@ def main() -> None:
         xml = z.read(name).decode("utf-8")
     abs_base = str(BASE) + "/"
     xml = xml.replace(abs_base, "./")
+    # 3D view: generated from Qgs3DMapSettings, injected into <qgis> so it opens with the project
+    view_xml = build_3d_view_xml(
+        project, terrain,
+        [lyr for lyr in (dwellings[0], districts, muni, buildings) if lyr is not None],
+        view_extent,
+    )
+    if view_xml and "</qgis>" in xml:
+        xml = xml.replace("</qgis>", view_xml + "</qgis>", 1)
+        print("3D view injected: 'Palma 3D'")
     with zipfile.ZipFile(PROJECT, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(name, xml)
     remaining = len(re.findall(rf"{re.escape(str(BASE))}", xml))
