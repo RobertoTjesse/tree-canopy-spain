@@ -1,5 +1,5 @@
 {
- "rule300": "computed",
- "rule30": "blocked: no CHM tiles (PNOA LiDAR not staged \u2014 see STATUS.md)",
- "rule3": "blocked: no CHM tiles (PNOA LiDAR not staged \u2014 see STATUS.md)"
+ "rule30": "computed",
+ "rule3": "computed",
+ "rule300": "computed"
 }

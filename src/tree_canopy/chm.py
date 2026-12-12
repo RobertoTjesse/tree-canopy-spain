@@ -21,6 +21,7 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import rasterio
+import rasterio.windows
 from rasterio import features
 
 from .config import CityConfig
@@ -28,6 +29,19 @@ from .receipts import Receipts
 from .sources import pnoa
 
 NODATA = -9999.0
+
+
+def read_clipped(ds, win, fill: float = NODATA) -> np.ndarray:
+    """Read ``win`` (integer offsets/lengths, may hang over the raster edge) WITHOUT boundless=True: boundless reads on
+    the big VRTs die natively (SIGBUS, no traceback). Read the overlap only and paste it into a ``fill`` array."""
+    out = np.full((int(win.height), int(win.width)), fill, dtype=ds.dtypes[0])
+    r0, c0 = max(int(win.row_off), 0), max(int(win.col_off), 0)
+    r1 = min(int(win.row_off + win.height), ds.height)
+    c1 = min(int(win.col_off + win.width), ds.width)
+    if r1 > r0 and c1 > c0:
+        sub = ds.read(1, window=rasterio.windows.Window(c0, r0, c1 - c0, r1 - r0))
+        out[r0 - int(win.row_off):r1 - int(win.row_off), c0 - int(win.col_off):c1 - int(win.col_off)] = sub
+    return out
 
 
 def tile_bounds(cfg: CityConfig, key: str) -> tuple[float, float, float, float]:

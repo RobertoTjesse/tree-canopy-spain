@@ -74,8 +74,9 @@ class Tuning(_Strict):
     min_disc_land_ratio: float
     rule3_radius_m: float
     rule3_min_trees: int
-    rule3_eye_height_m: float
-    rule3_target_frac: float
+    rule3_target_height_m: float
+    rule3_fallback_observer_m: float
+    rule3_max_plausible_height_m: float
     rule30_threshold_pct: float
     green_min_area_m2: float
     green_walk_max_m: float

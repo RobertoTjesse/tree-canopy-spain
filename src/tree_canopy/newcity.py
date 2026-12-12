@@ -26,7 +26,8 @@ TUNING = dict(
     chm_resolution_m=0.5, obstruction_resolution_m=1.0, min_tree_height_m=2.0, max_tree_height_m=45.0,
     mask_buffer_m=0.75, halo_m=30.0, veg_classes=[3, 4, 5], ground_classes=[2], exclude_classes=[7, 12, 18],
     itd_sigma_m=0.75, itd_min_distance_m=2.0, canopy_grid_m=5.0, canopy_radius_m=500.0, min_disc_land_ratio=0.5,
-    rule3_radius_m=30.0, rule3_min_trees=3, rule3_eye_height_m=1.5, rule3_target_frac=0.75,
+    rule3_radius_m=30.0, rule3_min_trees=3, rule3_target_height_m=1.8, rule3_fallback_observer_m=1.7,
+    rule3_max_plausible_height_m=35.0,
     rule30_threshold_pct=30.0, green_min_area_m2=300.0, green_walk_max_m=1500.0, snap_max_m=75.0)
 
 

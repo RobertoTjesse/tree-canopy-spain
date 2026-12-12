@@ -32,13 +32,36 @@ Format: choice → why → effect on indicator values.
   + network distance (node-to-node, not edge-projected) → slightly pessimistic. Dwelling inside a park = 0 m.
 - Threshold 300 m is the rule itself (hard-coded in rule300.py); search cap `green_walk_max_m` = 1500 m.
 
-## Rule 3 (computed on the synthetic fixture only; Palma BLOCKED on PNOA)
-- Observer = footprint point nearest each tree, eye height 1.5 m; ray sampled each 1 m against the HAG obstruction raster
-  (buildings + all vegetation), flat-ground assumption. Rays start 2 px off the façade (roof-edge pixel bleed) and stop short of the
-  target crown (1.2·r + 1 m) because a max-height CHM has no trunk space and would always block on the target's own edge.
-  Target = 0.75 × treetop height. Effects: start/stop margins make visibility *more permissive* by ~1–3 m of path; flat-ground
-  ignores slopes (± either way); only trees within 30 m of the footprint are candidates.
-- ≥ 3 distinct visible crowns ⇒ `has_3`. Dwellings with no LiDAR at their own pixel ⇒ excluded `no_lidar_coverage`.
+## Rule 3 — viewshed FROM EACH TREE (computed for real on Palma; `indicators/rule3.py`)
+Replaces the earlier dwelling-to-tree ray (it started inside the dwelling's own roof and counted 0.45 trees on average). Same method as
+the Zuid-Holland pipeline: for every tree, a viewshed; a pixel's value = number of trees that can see it; dwellings sample that raster.
+- **Observer** = the tree's canopy top: ITD `height_m` (HAG, 0.5 m CHM) at the tree pixel of the 1 m obstruction raster (additive on the
+  pixel surface, not a constant). Plausibility fallback: canopy top ≤ 0 or > 35 m (local ground = 0 in a HAG frame) → observer 1.7 m above
+  the pixel's surface; count reported in the run log (Palma: 161 of the 255,286 contributing trees).
+- **Target** = every pixel within **30 m (2D)** at obstruction surface **+ 1.8 m** (eye/window height at the RECEIVING pixel). Visible if no
+  obstruction pixel (buildings + all vegetation, 1 m max-HAG raster) on the line, sampled ≤ 1 px apart, rises above the sight line.
+  Targets without LiDAR are never counted. Own-crown guard: samples < 1.5 px from the observer are ignored (neighbouring cells of the same
+  crown sit beside the eye, and on a 1 m max-grid can equal the apex height).
+- **Accumulator** 500 m tiles on the 1 m grid, **35 m halo** on every side (≥ 30 m); trees and obstructions in the halo are used; the array
+  is cropped to the inner tile before writing (uint16, per-tile GeoTIFF in `data/interim/<city>/viewshed/`, mosaic = COG
+  `data/outputs/<city>/tree_visibility.tif`). **No NoData value: 0 = no tree sees this pixel.** Area outside processed tiles (tiles without
+  any dwelling) is also 0.
+- **Prefilter**: only trees within 30 m of any dwelling point contribute (Palma: 1,337,909 → 255,286). Vectorised in numpy
+  (`visible_from_trees`: trees × 2,821 disc pixels × ≤ 29 samples), tiles in 6 spawned worker processes: whole city in ~2 min.
+- **Dwelling value** = accumulator at the dwelling point's pixel; `has_3` = ≥ 3; no LiDAR at that pixel ⇒ excluded `no_lidar_coverage`.
+- **Ordering / SIGBUS**: `rule.py` runs the raster work (rule 30, rule 3) BEFORE rule 300; rule 300's OSM routing leaves GDAL state that
+  makes `obs.vrt` reads die with SIGBUS (exit 138). Rule-3 workers are `spawn`ed (fresh GDAL) and VRT windows are read without
+  `boundless=True` (`chm.read_clipped`).
+- **Direction of each choice**: flat ground (HAG, no DTM) ± either way on slopes; observer at the canopy top and 30 m 2D range → more
+  permissive than a person's eye line; target at roof + 1.8 m → dwellings sampled at a footprint centroid are "seen" from roof level, so
+  tall buildings are generously served (parts-weighted share ≥ 3 is 57.6 % but dwelling-weighted 45.9 %); own-crown guard +
+  1 px-spaced samples + nearest-pixel sampling → slightly permissive; max-HAG obstruction includes crowns, so trees screen each other
+  (restrictive, realistic in summer foliage); ITD over-segmentation inflates counts, under-segmentation deflates them; the halo
+  removes a seam undercount (10–12 % of area in the Dutch project); the prefilter changes nothing (a tree > 30 m from every dwelling
+  cannot see a dwelling pixel within 30 m). Pixel distances are measured between pixel centres, so a tree 30.2 m (point) from a dwelling
+  can still be counted.
+- Dwellings with no LiDAR at their own pixel ⇒ excluded `no_lidar_coverage`. Validation: `scripts/validate_rule3.py` (distribution per
+  district, ten dwellings recomputed tree-by-tree against the raster, one tree's viewshed).
 
 ## Rule 30 (fixture only; Palma BLOCKED)
 - Pixel-based: canopy = veg-CHM pixels ≥ min height (2 m) outside buildings buffered 0.75 m; land = LiDAR-covered area (any non-excluded

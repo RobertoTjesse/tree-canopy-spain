@@ -24,7 +24,7 @@ def _blocked(dw: pd.DataFrame, cols: dict, reason: str, status_col: str) -> pd.D
 
 
 def run_rule(cfg: CityConfig, log=print) -> dict:
-    dw, _ = catastro.load_dwellings(cfg)
+    dw, bld = catastro.load_dwellings(cfg)
     layers = admin.load_layers(cfg)
     if "barri" not in layers:
         raise FileNotFoundError(f"No admin layers for {cfg.slug}; run `tree-canopy stage --city {cfg.slug}` first")
@@ -37,11 +37,9 @@ def run_rule(cfg: CityConfig, log=print) -> dict:
                            if "district" in layers else None)
     status: dict = {}
 
-    # --- rule 300 (OSM only) -----------------------------------------------------------------
-    paths_p, green_p = cfg.paths.interim / "osm_paths.parquet", cfg.paths.interim / "osm_green.parquet"
-    r300 = rule300(cfg, dw, gpd.read_parquet(paths_p), gpd.read_parquet(green_p))
-    status["rule300"] = "computed"
-    # --- LiDAR-derived rules -------------------------------------------------------------------
+    # --- LiDAR-derived rules FIRST -------------------------------------------------------------
+    # GDAL state left behind by rule 300's routing pass poisons the 2.2 Gpx obs.vrt reads: the
+    # process then dies natively (SIGBUS) on the first window read. Keep raster work ahead of it.
     have_chm = (cfg.paths.chm / "veg.vrt").exists() and (cfg.paths.chm / "obs.vrt").exists()
     if have_chm:
         from .indicators.rule30 import rule30
@@ -51,7 +49,7 @@ def run_rule(cfg: CityConfig, log=print) -> dict:
         trees = load_trees(cfg)
         if len(trees):
             from .indicators.rule3 import rule3
-            r3 = rule3(cfg, dw, trees, str(cfg.paths.chm / "obs.vrt"))
+            r3 = rule3(cfg, dw, trees, str(cfg.paths.chm / "obs.vrt"), log=log)
             status["rule3"] = "computed"
         else:
             r3 = _blocked(dw, {"trees_visible": "Int64", "has_3": "boolean"}, "blocked_no_itd", "rule3_status")
@@ -61,6 +59,11 @@ def run_rule(cfg: CityConfig, log=print) -> dict:
         r30 = _blocked(dw, {"canopy_pct_500m": "Float64", "has_30": "boolean"}, "blocked_no_lidar", "rule30_status")
         r3 = _blocked(dw, {"trees_visible": "Int64", "has_3": "boolean"}, "blocked_no_lidar", "rule3_status")
         status["rule30"] = status["rule3"] = msg
+
+    # --- rule 300 (OSM only) — deliberately AFTER the raster work -------------------------------
+    paths_p, green_p = cfg.paths.interim / "osm_paths.parquet", cfg.paths.interim / "osm_green.parquet"
+    r300 = rule300(cfg, dw, gpd.read_parquet(paths_p), gpd.read_parquet(green_p))
+    status["rule300"] = "computed"
     if not have_chm:
         _canopy_variant(cfg, dw, base, r300, layers, log)
     res = (base.merge(r3, on="dwelling_id").merge(r30, on="dwelling_id").merge(r300, on="dwelling_id"))

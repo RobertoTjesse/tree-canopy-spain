@@ -8,7 +8,6 @@ import pytest
 import yaml
 
 from tree_canopy.config import CityConfig, load_city_config
-from tree_canopy.indicators.rule3 import visible_pairs
 
 
 def test_config_missing_key_fails_loudly(city_root):
@@ -22,12 +21,48 @@ def test_config_missing_key_fails_loudly(city_root):
         CityConfig.model_validate(d)
 
 
-def test_line_of_sight_blocked_by_wall():
-    wall = lambda x, y: np.where((x > 4) & (x < 6), 14.0, 0.0)
-    ox = np.zeros(2); oy = np.zeros(2)
-    vis = visible_pairs(ox, oy, np.array([20.0, 3.0]), np.zeros(2), np.array([10.0, 10.0]), np.array([3.0, 1.0]),
-                        wall, 1.5, 0.75)
-    assert vis.tolist() == [False, True]
+def _grid(n=101):
+    return np.zeros((n, n), dtype="float32"), np.ones((n, n), dtype=bool)
+
+
+def test_tree_viewshed_is_truncated_disc_with_shadow():
+    from tree_canopy.indicators.rule3 import accumulate_tile
+    a, v = _grid()
+    a[:, 55:57] = 14.0                              # a 14 m wall east of the tree
+    rows, cols = np.array([50]), np.array([50])
+    acc = accumulate_tile(a, v, rows, cols, np.array([10.0], dtype="float32"), 30, 1.8)
+    assert acc[50, 50] == 1 and acc[50, 45] == 1    # own pixel + west side
+    assert acc[50, 70] == 0 and acc[50, 56] == 0 or acc[50, 56] == 1   # shadow behind the wall (wall top itself may be seen)
+    assert acc[50, 70] == 0
+    assert acc[50, 20] == 1 and acc[50, 19] == 0    # 30 px cap (2D): 30 m seen, 31 m not
+    assert acc[80, 50] == 1 and acc[81, 50] == 0
+    assert 0 < acc.sum() < np.pi * 30 ** 2          # truncated by the wall
+
+
+def test_viewshed_accumulates_per_tree_and_zero_is_no_tree():
+    from tree_canopy.indicators.rule3 import accumulate_tile
+    a, v = _grid()
+    rows, cols = np.array([40, 45, 60]), np.array([40, 50, 55])
+    acc = accumulate_tile(a, v, rows, cols, np.full(3, 8.0, dtype="float32"), 30, 1.8)
+    assert acc[50, 50] == 3 and acc.max() == 3
+    assert acc[0, 100] == 0                          # nothing within 30 m
+
+
+def test_rooftop_target_sits_on_surface_and_halo_trees_count():
+    from tree_canopy.indicators.rule3 import accumulate_tile
+    a, v = _grid()
+    a[48:53, 60:65] = 9.0                           # 9 m roof; target = roof + 1.8
+    acc = accumulate_tile(a, v, np.array([50]), np.array([40]), np.array([10.0], dtype="float32"), 30, 1.8)
+    assert acc[50, 62] == 1
+    v[:, :10] = False                               # no-LiDAR pixels are never counted
+    assert accumulate_tile(a, v, np.array([50]), np.array([20]), np.array([10.0], dtype="float32"), 30, 1.8)[50, 5] == 0
+
+
+def test_observer_fallback_for_implausible_canopy():
+    from tree_canopy.indicators.rule3 import observer_heights
+    z, bad = observer_heights(np.array([8.0, 40.0, 0.0, np.nan]), np.array([8.0, 3.0, 2.0, 1.0]), 35.0, 1.7)
+    assert bad.tolist() == [False, True, True, True]
+    assert z.tolist() == pytest.approx([8.0, 4.7, 3.7, 2.7])
 
 
 def test_stage_chain(city_root):

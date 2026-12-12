@@ -41,8 +41,9 @@ Performance budget (≤ 12 h whole chain) is unmeasured.
 - **Rule 300: computed for real on all 250,852 Palma building parts** (`tree-canopy rule --city palma`, ~3 s):
   239,386 valued, 11,466 excluded `no_network`; 51.6 % of parts / **60.2 % dwelling-weighted** within 300 m of a ≥300 m² OSM park;
   median walk 268 m. Green definition is strict (METHOD.md); entrance proxy is optimistic, node snapping pessimistic.
-- Rule 3 and Rule 30: implemented and tested on the fixture; **BLOCKED for Palma** (no CHM). Output columns are NA with status
-  `blocked_no_lidar`; nothing was imputed.
+- Rule 3 (tree viewshed, METHOD.md) and Rule 30 (CHM): **computed for Palma** from the 271 PNOA tiles. Rule 3: 226,818 parts valued
+  (24,034 `no_lidar_coverage`), mean 4.25 trees visible, 57.6 % of parts / 45.9 % dwelling-weighted with ≥ 3, 17.3 % see none.
+  Validation log: `logs/validate-rule3-palma.txt`. Visibility COG: `data/outputs/palma/tree_visibility.tif`.
 
 ## P5 — aggregate + publish (done for what is computable)
 `data/outputs/palma/`: dwellings.geoparquet (250,852 rows, spec columns + status/weight), barris.* (tier = districts, 5 units),

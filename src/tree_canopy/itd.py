@@ -20,7 +20,7 @@ from shapely.geometry import shape
 from skimage.feature import peak_local_max
 from skimage.segmentation import watershed
 
-from .chm import NODATA, tile_bounds
+from .chm import NODATA, read_clipped, tile_bounds
 from .config import CityConfig
 from .receipts import Receipts
 
@@ -45,7 +45,7 @@ def process_tile(cfg: CityConfig, key: str) -> gpd.GeoDataFrame:
     hb = t.halo_m
     with rasterio.open(cfg.paths.chm / "veg.vrt") as ds:
         win = from_bounds(x0 - hb, y0 - hb, x1 + hb, y1 + hb, ds.transform).round_offsets().round_lengths()
-        a = ds.read(1, window=win, boundless=True, fill_value=NODATA)
+        a = read_clipped(ds, win)
         tf = ds.window_transform(win)
     res = abs(tf.a)
     lab, pk, h = detect(a, res, t.itd_sigma_m, t.itd_min_distance_m, t.min_tree_height_m)
@@ -85,8 +85,12 @@ def run_itd(cfg: CityConfig, workers: int = 1, force: bool = False, only: list[s
         except Exception as exc:
             led.record(k, status="failed", error=str(exc)[:500])
             res["failed"][k] = str(exc)[:500]
-    with ThreadPoolExecutor(max_workers=workers) as ex:
-        list(ex.map(one, keys))
+    if workers <= 1:
+        for k in keys:   # main thread: GDAL VRT reads in a worker thread (small macOS thread stack) segfault intermittently
+            one(k)
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            list(ex.map(one, keys))
     trees = load_trees(cfg)
     if len(trees):
         trees.to_parquet(cfg.paths.outputs / "trees.geoparquet")
