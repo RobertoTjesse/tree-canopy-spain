@@ -84,3 +84,16 @@ exactly like Palma (14 tiles, ~3.4 GB est.). The full chain on config alone is p
 - Rule 3 polygon max, rule-30 audit (no bug: Centre max 18.3 %, Llevant 20.2 %), tall-crown audit (not filtered; effect <= 0.4 pt), urban/woodland split and palm proxy in coverage.md. Diagnostics in `scripts/diagnostics/`.
 - `tests/test_pipeline.py::test_stage_chain` runs in a child process (`tests/chain_body.py`): the intermittent segfault in the first VRT read of `itd` is NOT pinned (4/6 runs crashed; VRT_SHARED_SOURCE=0 and GDAL_NUM_THREADS/CACHEMAX did not help); a signal death is retried 3x then xfailed.
 - `scripts/fetch_pnoa.sh` and `scripts/finish_palma.sh` are untracked but are not probes (downloader / chain runner); left in place.
+
+## Publishing decisions (owner away, defaults recorded 2026-12-12)
+
+1. **Tall crowns: published result keeps all crowns.** The effect of dropping everything >35 m is
+   ≤0.4 point (verified: 71.00 % → 70.58 %), while three larger known limitations already sit in
+   METHOD.md — no terrain term, palm undercount, and forest crowns included. Recomputing the
+   visibility raster (~2 h) to move the headline by 0.4 point is not a good trade now. A filter is
+   documented as the first thing to enable if a stricter run is ever wanted; Cabrera's 25 crowns at
+   38–44 m are known-wrong and are the strongest argument for it.
+2. **Rule 30 headline source: PNOA LiDAR CHM.** Local data at ≥5 pts/m² beats a global
+   forest-trained product for urban canopy, and `districts.csv` already reports the CHM figures
+   (13.5–26.6 % mean). The Meta 1 m figures stay in `coverage.md` as the independent cross-check,
+   with the 3× gap stated rather than hidden.
