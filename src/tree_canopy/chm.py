@@ -51,7 +51,7 @@ def tile_bounds(cfg: CityConfig, key: str) -> tuple[float, float, float, float]:
 
 
 def _laz_index(cfg: CityConfig) -> dict[str, Path]:
-    return {m.group(0): f for f in sorted(cfg.paths.raw_pnoa.glob("*.la[sz]")) if (m := pnoa.KEY_RE.search(f.name))}
+    return {m.group(0): f for f in pnoa.laz_files(cfg.paths.raw_pnoa) if (m := pnoa.KEY_RE.search(f.name))}
 
 
 def _neighbour_files(cfg: CityConfig, key: str, idx: dict[str, Path]) -> list[Path]:

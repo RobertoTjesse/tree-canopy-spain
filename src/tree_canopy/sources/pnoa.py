@@ -31,8 +31,16 @@ from shapely.ops import transform as shp_transform
 from ..config import CityConfig
 from ..receipts import Receipts
 
-SAFE_NAME = re.compile(r"^[A-Za-z0-9._-]+\.(laz|las)$")
+SAFE_NAME = re.compile(r"^[A-Za-z0-9._-]+\.(laz|las)$", re.IGNORECASE)  # CyL/Asturias CNIG names are *.LAZ
 KEY_RE = re.compile(r"(\d{3,4})-(\d{4})")
+
+
+def laz_files(folder: Path) -> list[Path]:
+    """All .laz/.las files in folder, case-insensitive (CNIG 3ª cobertura names are *.LAZ)."""
+    try:
+        return sorted(p for p in folder.iterdir() if p.suffix.lower() in (".laz", ".las"))
+    except FileNotFoundError:
+        return []
 DOWNLOAD_CAP_GB = 150.0
 
 
@@ -125,13 +133,13 @@ def resolve(cfg: CityConfig, footprint=None) -> dict:
         r = httpx.get(cfg.pnoa_manifest_url, follow_redirects=True, timeout=60)
         r.raise_for_status()
         mp.write_text(r.text, encoding="utf-8")
-    have_local = {m.group(0) for f in cfg.paths.raw_pnoa.glob("*.la[sz]") if (m := KEY_RE.search(f.name))}
+    have_local = {m.group(0) for f in laz_files(cfg.paths.raw_pnoa) if (m := KEY_RE.search(f.name))}
     entries: dict[str, TileEntry] = {}
     if mp.exists():
         for e in parse_manifest(mp):
             if e.key in keys:
                 entries[e.key] = e
-    for f in cfg.paths.raw_pnoa.glob("*.la[sz]"):
+    for f in laz_files(cfg.paths.raw_pnoa):
         m = KEY_RE.search(f.name)
         if m and m.group(0) in keys and m.group(0) not in entries:
             entries[m.group(0)] = TileEntry(m.group(0), f.name, None)

@@ -9,7 +9,7 @@ bbox_wgs84:
 - -5.5337802
 - 42.6403532
 catastro_municipality_codes:
-- '24089'
+- '24900'
 admin_levels:
   municipality_osm_name: León
   municipality_osm_level: 8

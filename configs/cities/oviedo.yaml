@@ -9,7 +9,7 @@ bbox_wgs84:
 - -5.742394
 - 43.4273246
 catastro_municipality_codes:
-- '33044'
+- '33900'
 admin_levels:
   municipality_osm_name: Oviedo
   municipality_osm_level: 8

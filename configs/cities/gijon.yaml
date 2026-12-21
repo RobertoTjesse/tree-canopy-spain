@@ -9,7 +9,7 @@ bbox_wgs84:
 - -5.5628763
 - 43.5867678
 catastro_municipality_codes:
-- '33024'
+- '52024'
 admin_levels:
   municipality_osm_name: Gijón
   municipality_osm_level: 8
